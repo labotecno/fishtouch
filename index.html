@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Fish Touch 🎣</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;font-family:'Outfit',sans-serif;overflow:hidden;position:fixed;background:#060e1c}
+#map{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:1}
+.leaflet-control-zoom{display:none!important}
+.leaflet-control-attribution{font-size:8px!important;opacity:0.25!important}
+
+#topbar{position:fixed;top:0;left:0;right:0;z-index:1000;padding:10px 12px 0;background:linear-gradient(180deg,rgba(6,14,28,0.98) 75%,transparent)}
+.topbar-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.logo{font-size:17px;font-weight:900;color:#00d4ff;white-space:nowrap;flex-shrink:0}
+.logo span{color:#00ff88}
+#searchbar{flex:1;background:rgba(15,25,45,0.97);border:1.5px solid rgba(0,212,255,0.3);border-radius:50px;padding:9px 14px;color:#fff;font-family:'Outfit',sans-serif;font-size:13px;outline:none;min-width:0}
+#searchbar::placeholder{color:#4a6a8a}
+.avatar{width:36px;height:36px;background:rgba(0,212,255,0.12);border:1.5px solid rgba(0,212,255,0.3);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;flex-shrink:0}
+#filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+#filters::-webkit-scrollbar{display:none}
+.pill{padding:6px 12px;border-radius:50px;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;border:1.5px solid rgba(0,212,255,0.2);background:rgba(6,14,28,0.92);color:#6b8fa8;flex-shrink:0;transition:all 0.15s}
+.pill.active{background:#00d4ff;border-color:#00d4ff;color:#060e1c}
+
+#map-btns{position:fixed;top:108px;right:12px;z-index:1000;display:flex;flex-direction:column;gap:5px}
+.mbtn{padding:5px 10px;background:rgba(6,14,28,0.95);border:1.5px solid rgba(0,212,255,0.2);border-radius:20px;color:#6b8fa8;font-size:11px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;white-space:nowrap;transition:all 0.15s}
+.mbtn.on{border-color:#00d4ff;color:#00d4ff;background:rgba(6,14,28,0.99)}
+
+#fabs{position:fixed;right:14px;bottom:225px;z-index:1000;display:flex;flex-direction:column;gap:10px}
+.fab{width:48px;height:48px;border-radius:50%;border:none;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.5);transition:transform 0.15s}
+.fab:active{transform:scale(0.88)}
+.fg{background:#00d4ff;color:#060e1c}
+.fl{background:#ff8c00;color:#fff}
+.fs{background:#00ff88;color:#060e1c}
+
+#sheet{position:fixed;bottom:0;left:0;right:0;z-index:900;background:#0a1628;border-radius:20px 20px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,0.7);transition:height 0.3s cubic-bezier(0.4,0,0.2,1);height:215px}
+#sheet.open{height:68vh}
+.handle{width:36px;height:4px;background:rgba(255,255,255,0.1);border-radius:2px;margin:10px auto 0;cursor:pointer}
+#stats{display:flex;justify-content:space-around;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.05)}
+.sn{font-size:18px;font-weight:900;color:#00d4ff;line-height:1;text-align:center}
+.sl{font-size:10px;color:#4a6a8a;margin-top:1px;text-align:center}
+#list{overflow-y:auto;height:calc(100% - 82px);scrollbar-width:none}
+#list::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer}
+.row:active{background:rgba(0,212,255,0.05)}
+.rico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.re{background:rgba(0,212,255,0.1)}.rm{background:rgba(30,100,255,0.13)}.rp{background:rgba(255,215,0,0.13)}
+.rinfo{flex:1;min-width:0}
+.rnom{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e8f4f8}
+.rsub{font-size:11px;color:#4a6a8a;margin-top:2px}
+.rnote{font-size:12px;font-weight:700;color:#ffd700;white-space:nowrap}
+
+#detail{position:fixed;bottom:0;left:0;right:0;z-index:1100;background:#0a1628;border-radius:20px 20px 0 0;max-height:83vh;overflow-y:auto;transform:translateY(100%);transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);box-shadow:0 -8px 40px rgba(0,0,0,0.8);scrollbar-width:none}
+#detail::-webkit-scrollbar{display:none}
+#detail.show{transform:translateY(0)}
+.dh{width:36px;height:4px;background:rgba(255,255,255,0.1);border-radius:2px;margin:10px auto 0;cursor:pointer}
+.dhead{padding:14px 16px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.dnom{font-size:19px;font-weight:900;color:#e8f4f8;line-height:1.2}
+.dreg{font-size:12px;color:#4a6a8a;margin-top:4px}
+.xb{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.07);border:none;color:#e8f4f8;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.badges{display:flex;flex-wrap:wrap;gap:5px;padding:10px 16px}
+.badge{padding:3px 9px;border-radius:50px;font-size:11px;font-weight:600}
+.be{background:rgba(0,212,255,0.1);color:#00d4ff}.bm{background:rgba(30,100,255,0.13);color:#6699ff}
+.bp{background:rgba(255,215,0,0.13);color:#ffd700}.bf{background:rgba(0,255,136,0.1);color:#00ff88}
+.bt{background:rgba(255,255,255,0.05);color:#6b8fa8}
+.sec{padding:0 16px;margin-bottom:12px}
+.stit{font-size:10px;font-weight:700;color:#4a6a8a;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.sval{font-size:13px;color:#e8f4f8;line-height:1.5}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 30px;margin-top:4px}
+.bnav{padding:13px;background:#00d4ff;color:#060e1c;border:none;border-radius:12px;font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.bsave{padding:13px;background:rgba(255,255,255,0.06);color:#e8f4f8;border:1px solid rgba(255,255,255,0.1);border-radius:12px;font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.bprem{grid-column:1/-1;padding:14px;background:linear-gradient(135deg,#b8860b,#ffd700);color:#000;border:none;border-radius:12px;font-family:'Outfit',sans-serif;font-size:14px;font-weight:900;cursor:pointer}
+
+.leaflet-popup-content-wrapper{background:#0a1628!important;border:1px solid rgba(0,212,255,0.3)!important;border-radius:12px!important;color:#e8f4f8!important;box-shadow:0 4px 20px rgba(0,0,0,0.7)!important}
+.leaflet-popup-tip{background:#0a1628!important}
+.leaflet-popup-content{margin:10px 14px!important;font-family:'Outfit',sans-serif!important}
+.pnom{font-size:13px;font-weight:700;margin-bottom:3px}
+.psub{font-size:11px;color:#4a6a8a}
+.pbtn{display:block;width:100%;margin-top:8px;padding:7px;background:#00d4ff;color:#060e1c;border:none;border-radius:8px;font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;cursor:pointer;text-align:center}
+
+.bubble{position:fixed;background:rgba(10,22,40,0.97);border:2px solid #ff8c00;border-radius:12px;padding:7px 12px;font-size:12px;font-weight:600;color:#e8f4f8;z-index:800;pointer-events:none;animation:floatUp 5.5s ease-out forwards;white-space:nowrap}
+@keyframes floatUp{0%{opacity:0;transform:translateY(10px)}15%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 6px rgba(0,255,136,0.25)}50%{box-shadow:0 0 0 14px rgba(0,255,136,0.08)}}
+
+.panel{display:none;position:fixed;inset:0;z-index:2000;background:rgba(4,8,18,0.97);align-items:flex-end}
+.panel.show{display:flex}
+.pcard{width:100%;background:#0a1628;border-radius:20px 20px 0 0;padding:22px 18px 40px;position:relative}
+.picon{font-size:46px;text-align:center;margin-bottom:8px}
+.ptit{font-size:22px;font-weight:900;color:#ffd700;text-align:center;margin-bottom:6px}
+.psub2{font-size:13px;color:#4a6a8a;text-align:center;margin-bottom:18px;line-height:1.5}
+.pfeats{background:#060e1c;border-radius:14px;padding:12px;margin-bottom:16px}
+.feat{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;color:#e8f4f8;border-bottom:1px solid rgba(255,255,255,0.04)}
+.feat:last-child{border-bottom:none}
+.prow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.pbox{background:#060e1c;border-radius:12px;padding:12px;border:2px solid transparent;cursor:pointer;text-align:center;transition:border-color 0.2s}
+.pbox.sel{border-color:#ffd700}
+.plbl{font-size:10px;color:#4a6a8a;font-weight:700;text-transform:uppercase}
+.pamt{font-size:20px;font-weight:900;color:#e8f4f8;margin:3px 0}
+.pper{font-size:11px;color:#4a6a8a}
+.psave2{font-size:10px;background:#00ff88;color:#060e1c;border-radius:50px;padding:2px 7px;font-weight:700;display:inline-block;margin-top:3px}
+.bsub{width:100%;padding:14px;background:linear-gradient(135deg,#b8860b,#ffd700);color:#000;border:none;border-radius:13px;font-family:'Outfit',sans-serif;font-size:15px;font-weight:900;cursor:pointer;margin-bottom:10px}
+.pcls{text-align:center;color:#4a6a8a;font-size:13px;cursor:pointer}
+.pclosebtn{position:absolute;top:14px;right:14px;width:30px;height:30px;background:rgba(255,255,255,0.07);border:none;border-radius:50%;color:#e8f4f8;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+.atit{font-size:20px;font-weight:900;color:#00d4ff;margin-bottom:4px}
+.asub{font-size:13px;color:#4a6a8a;margin-bottom:18px}
+.ainp{width:100%;background:#060e1c;border:1.5px solid rgba(0,212,255,0.2);border-radius:11px;padding:12px 14px;color:#e8f4f8;font-family:'Outfit',sans-serif;font-size:14px;outline:none;margin-bottom:10px;transition:border-color 0.2s}
+.ainp:focus{border-color:#00d4ff}
+.bauth{width:100%;padding:14px;background:#00d4ff;color:#060e1c;border:none;border-radius:12px;font-family:'Outfit',sans-serif;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:12px}
+.aswitch{text-align:center;font-size:13px;color:#4a6a8a}
+.aswitch a{color:#00d4ff;cursor:pointer;font-weight:600}
+
+#navbar{display:none;position:fixed;bottom:225px;left:14px;right:70px;z-index:1000;background:rgba(10,22,40,0.97);border:1.5px solid #00d4ff;border-radius:14px;padding:10px 14px;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,0.5)}
+
+#toast{position:fixed;top:115px;left:50%;transform:translateX(-50%) translateY(-8px);background:rgba(10,22,40,0.98);border:1px solid rgba(0,212,255,0.4);border-radius:50px;padding:9px 18px;font-size:13px;font-weight:600;color:#e8f4f8;z-index:3000;opacity:0;transition:all 0.25s;white-space:nowrap;pointer-events:none;max-width:88vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+#loading{position:fixed;inset:0;z-index:9999;background:#060e1c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.5s}
+.lfish{font-size:54px;animation:bob 1.2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.ltit{font-size:26px;font-weight:900;color:#00d4ff}
+.lsub{font-size:13px;color:#4a6a8a}
+.lbar{width:180px;height:3px;background:#1a2d42;border-radius:2px;overflow:hidden}
+.lfill{height:100%;background:linear-gradient(90deg,#00d4ff,#00ff88);animation:lf 2.5s ease-out forwards}
+@keyframes lf{from{width:0}to{width:100%}}
+
+#nav-screen{position:fixed;top:0;left:0;right:0;bottom:0;z-index:3000;display:none;flex-direction:column;background:#060e1c}
+#nav-screen.open{display:flex}
+#nav-map-wrap{position:relative;flex:1;overflow:hidden;min-height:200px}
+#nav-map-inner{position:absolute;top:0;left:0;right:0;bottom:0}
+#nav-top-bar{position:absolute;top:0;left:0;right:0;z-index:500;pointer-events:none}
+#nav-btm{flex-shrink:0;background:#0a1628;border-radius:20px 20px 0 0;padding:14px 16px 28px;box-shadow:0 -4px 20px rgba(0,0,0,0.6);z-index:500}
+</style>
+</head>
+<body>
+
+
+<div id="nav-screen">
+  <div id="nav-map-wrap">
+    <div id="nav-map-inner"></div>
+    <!-- Bandeau instruction -->
+    <div id="nav-top-bar">
+      <div id="nav-instr-bar" style="background:#ff6b00;padding:12px 14px;display:flex;align-items:center;gap:10px;pointer-events:all">
+        <div id="ni-icon" style="width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0">⬆️</div>
+        <div style="flex:1;min-width:0">
+          <div id="ni-text" style="font-size:15px;font-weight:800;color:#fff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Démarrage...</div>
+          <div id="ni-road" style="font-size:11px;color:rgba(255,255,255,0.75);margin-top:2px"></div>
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <div id="ni-dnext" style="font-size:20px;font-weight:900;color:#fff">—</div>
+          <div style="font-size:9px;color:rgba(255,255,255,0.7)">prochain</div>
+        </div>
+      </div>
+    </div>
+    <!-- Bouton centrer -->
+    <button onclick="navCenter()" style="position:absolute;right:14px;bottom:14px;z-index:500;width:44px;height:44px;border-radius:50%;background:#0a1628;border:1.5px solid rgba(0,212,255,0.4);color:#00d4ff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,0.5)">🎯</button>
+  </div>
+  <!-- Barre bas -->
+  <div id="nav-btm">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div>
+        <div style="display:flex;align-items:baseline;gap:4px">
+          <span id="nb-km" style="font-size:30px;font-weight:900;color:#ff6b00">—</span>
+          <span style="font-size:13px;color:#4a6a8a">km</span>
+        </div>
+        <div style="font-size:11px;color:#4a6a8a">distance</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:12px;color:#4a6a8a">Arrivée</div>
+        <div id="nb-eta" style="font-size:20px;font-weight:800;color:#e8f4f8">—</div>
+      </div>
+      <div style="text-align:right">
+        <div style="display:flex;align-items:baseline;gap:4px;justify-content:flex-end">
+          <span id="nb-min" style="font-size:30px;font-weight:900;color:#00d4ff">—</span>
+          <span style="font-size:13px;color:#4a6a8a">min</span>
+        </div>
+        <div style="font-size:11px;color:#4a6a8a">temps</div>
+      </div>
+    </div>
+    <button onclick="stopNavScreen()" style="width:100%;padding:13px;background:#ff4455;border:none;border-radius:14px;color:#fff;font-family:Outfit,sans-serif;font-size:15px;font-weight:800;cursor:pointer">✕ Arrêter la navigation</button>
+  </div>
+</div>
+<div id="loading">
+  <div class="lfish">🎣</div>
+  <div class="ltit">Fish Touch</div>
+  <div class="lsub" id="ltxt">Chargement en cours...</div>
+  <div class="lbar"><div class="lfill"></div></div>
+</div>
+
+<div id="map"></div>
+<div id="toast"></div>
+
+<div id="topbar">
+  <div class="topbar-row">
+    <div class="logo">🎣 Fish<span>Touch</span></div>
+    <input id="searchbar" type="search" placeholder="🔍 Spot, région, espèce..." oninput="doSearch(this.value)"/>
+    <div class="avatar" onclick="showAuth()">👤</div>
+  </div>
+  <div id="filters">
+    <div class="pill active" onclick="setF('all',this)">🎣 Tous</div>
+    <div class="pill" onclick="setF('douce',this)">💧 Eau douce</div>
+    <div class="pill" onclick="setF('mer',this)">🌊 Mer</div>
+    <div class="pill" onclick="setF('prem',this)">💎 Premium</div>
+    <div class="pill" onclick="setF('free',this)">🆓 Gratuit</div>
+    <div class="pill" onclick="showRegions()">📍 Région ▾</div>
+  </div>
+</div>
+
+<div id="map-btns">
+  <button class="mbtn on" id="mb-osm" onclick="setLayer('osm')">🗺️ Carte</button>
+  <button class="mbtn" id="mb-sat" onclick="setLayer('sat')">🛰️ Satellite</button>
+</div>
+
+<div id="fabs">
+  <button class="fab fs" onclick="openSignal()">⚡</button>
+  <button class="fab fl" onclick="showAuth()">📖</button>
+  <button class="fab fg" onclick="locateMe()">📍</button>
+</div>
+
+<div id="sheet">
+  <div class="handle" onclick="toggleSheet()"></div>
+  <div id="stats">
+    <div><div class="sn" id="svis">—</div><div class="sl">Affichés</div></div>
+    <div><div class="sn" style="color:#00ff88" id="stot">—</div><div class="sl">Total 🇫🇷</div></div>
+    <div><div class="sn" style="color:#ffd700">162</div><div class="sl">Premium 💎</div></div>
+    <div><div class="sn" style="color:#ff8c00">3</div><div class="sl">Alertes</div></div>
+  </div>
+  <div id="list"></div>
+</div>
+
+<div id="detail">
+  <div class="dh" onclick="closeDetail()"></div>
+  <div class="dhead">
+    <div><div class="dnom" id="dnom"></div><div class="dreg" id="dreg"></div></div>
+    <button class="xb" onclick="closeDetail()">✕</button>
+  </div>
+  <div class="badges" id="dbadges"></div>
+  <div class="sec"><div class="stit">⭐ Note</div><div class="sval" id="dnote"></div></div>
+  <div class="sec"><div class="stit">🐟 Espèces</div><div class="sval" id="desp"></div></div>
+  <div class="sec"><div class="stit">📝 Description</div><div class="sval" id="ddesc"></div></div>
+  <div class="sec" id="dtel-s" style="display:none"><div class="stit">📞 Contact</div><div class="sval" id="dtel"></div></div>
+  <div class="sec" id="dhor-s" style="display:none"><div class="stit">🕐 Horaires</div><div class="sval" id="dhor"></div></div>
+  <div class="acts" id="dacts"></div>
+</div>
+
+<div id="navbar">
+  <div>
+    <div style="font-size:13px;font-weight:700;color:#00d4ff" id="nav-txt">🧭 Navigation</div>
+    <div style="font-size:11px;color:#4a6a8a;margin-top:2px">Ligne bleue = trajet GPS</div>
+  </div>
+  <button onclick="stopNav()" style="padding:6px 14px;background:#ff4455;color:white;border:none;border-radius:8px;font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0">✕ Stop</button>
+</div>
+
+<div class="panel" id="premium">
+  <div class="pcard">
+    <button class="pclosebtn" onclick="closePrem()">✕</button>
+    <div class="picon">💎</div>
+    <div class="ptit">Fish Touch Premium</div>
+    <div class="psub2">Accédez à tous les spots exclusifs de pêche</div>
+    <div class="pfeats">
+      <div class="feat"><span>📍</span> 200+ spots premium exclusifs</div>
+      <div class="feat"><span>📖</span> Carnet de pêche illimité</div>
+      <div class="feat"><span>⚡</span> Alertes communautaires temps réel</div>
+      <div class="feat"><span>🌤️</span> Météo et conditions de pêche</div>
+      <div class="feat"><span>🏆</span> Badge Expert + points bonus</div>
+    </div>
+    <div class="prow">
+      <div class="pbox" id="pm" onclick="selPlan('m')">
+        <div class="plbl">Mensuel</div>
+        <div class="pamt">4,99€</div>
+        <div class="pper">par mois</div>
+      </div>
+      <div class="pbox sel" id="pa" onclick="selPlan('a')">
+        <div class="plbl">Annuel</div>
+        <div class="pamt">39,99€</div>
+        <div class="pper">par an</div>
+        <div class="psave2">-33% 🎉</div>
+      </div>
+    </div>
+    <button class="bsub" onclick="doPay()">🚀 Devenir Premium</button>
+    <div class="pcls" onclick="closePrem()">Non merci, rester gratuit</div>
+  </div>
+</div>
+
+<div class="panel" id="auth">
+  <div class="pcard">
+    <button class="pclosebtn" onclick="closeAuth()">✕</button>
+    <div class="atit">🎣 Fish Touch</div>
+    <div class="asub" id="asub">Connectez-vous à votre compte</div>
+    <input class="ainp" type="email" id="aemail" placeholder="📧 Email" autocomplete="email"/>
+    <input class="ainp" type="password" id="apwd" placeholder="🔒 Mot de passe (min. 6 caractères)" autocomplete="current-password"/>
+    <button class="bauth" onclick="doAuth()" id="auth-btn">Se connecter</button>
+    <div class="aswitch" id="auth-switch">Pas de compte ? <a onclick="toggleAuth()">S'inscrire gratuitement</a></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ===== CONFIG =====
+var SB = 'https://syfwcqubvbontzusoxkn.supabase.co';
+var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN5ZndjcXVidmJvbnR6dXNveGtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MjcyMzUsImV4cCI6MjA5NjQwMzIzNX0.CS9-35VkQLrEOLM-_JOlItSFkqfWJ-TKfNhzrP14FYM';
+var STRIPE_M = 'https://buy.stripe.com/test_6oUcN55Kr7pL17L56MdUY00';
+var STRIPE_A = 'https://buy.stripe.com/test_8x214n6Ovh0l03HgPudUY01';
+
+// ===== STATE =====
+var map, layers = {}, curLayer = 'osm';
+var allSpots = [], filtered = [], markers = [];
+var loggedIn = false, isPremium = false, plan = 'a', authMode = 'login', userEmail = '';
+var activeFilter = 'all', activeRegion = null;
+var destMarker = null, userMarker = null, routeLine = null;
+var navActive = false, navSteps = [], navStepIdx = 0, navWatchId = null;
+var navDestLat = null, navDestLon = null, navMode = 'driving';
+var navMap = null, navRouteLine = null, navUserMarker = null;
+
+// ===== INIT MAP =====
+function initMap() {
+  map = L.map('map', {center: [46.6, 2.3], zoom: 6, zoomControl: false});
+
+  layers.osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 19
+  });
+  layers.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '© Esri', maxZoom: 19
+  });
+
+
+  layers.osm.addTo(map);
+  map.on('moveend zoomend', renderMarkers);
+}
+
+// ===== SWITCH LAYER =====
+function setLayer(name) {
+  Object.keys(layers).forEach(function(k) {
+    if (map.hasLayer(layers[k])) map.removeLayer(layers[k]);
+  });
+  layers[name].addTo(map);
+  curLayer = name;
+  document.querySelectorAll('.mbtn').forEach(function(b) { b.classList.remove('on'); });
+  document.getElementById('mb-' + name).classList.add('on');
+  var n = {osm: '🗺️ Carte standard', sat: '🛰️ Vue satellite'};
+  showToast(n[name]);
+}
+
+// ===== CHARGER SPOTS =====
+async function loadSpots() {
+  setLT('Connexion Supabase...');
+  try {
+    var page = 0, size = 1000, more = true;
+    while (more) {
+      var r = await fetch(SB + '/rest/v1/fishing_spots?select=id,nom,region,territoire,latitude,longitude,type_peche,type_spot,note,nb_avis,especes,description,telephone,horaires,is_premium&order=id&limit=' + size + '&offset=' + (page * size), {
+        headers: {'apikey': KEY, 'Authorization': 'Bearer ' + KEY}
+      });
+      var d = await r.json();
+      if (!Array.isArray(d) || d.length === 0) break;
+      allSpots = allSpots.concat(d);
+      more = d.length === size;
+      page++;
+      setLT(allSpots.length + ' spots chargés...');
+    }
+    filtered = allSpots.slice();
+    document.getElementById('stot').textContent = allSpots.length;
+    renderMarkers();
+    renderList(allSpots.slice(0, 30));
+    hideLoad();
+    showToast('🎣 ' + allSpots.length + ' spots chargés !');
+    setTimeout(demoAlerts, 2500);
+  } catch(e) {
+    setLT('Mode démo');
+    loadDemo();
+    setTimeout(hideLoad, 1200);
+  }
+}
+
+function setLT(t) { document.getElementById('ltxt').textContent = t; }
+function hideLoad() {
+  var l = document.getElementById('loading');
+  l.style.opacity = '0';
+  setTimeout(function() { l.style.display = 'none'; }, 500);
+}
+
+// ===== MARKERS =====
+function renderMarkers() {
+  markers.forEach(function(m) { map.removeLayer(m); });
+  markers = [];
+  if (!map) return;
+  var bounds = map.getBounds();
+  var zoom = map.getZoom();
+  var vis = filtered.filter(function(s) {
+    return s.latitude && s.longitude && bounds.contains([+s.latitude, +s.longitude]);
+  });
+  var lim = zoom < 7 ? 60 : zoom < 9 ? 150 : zoom < 11 ? 350 : 700;
+  vis.slice(0, lim).forEach(function(s) {
+    var p = s.is_premium, m = s.type_peche === 'Mer';
+    var col = p ? '#ffd700' : m ? '#4488ff' : '#00d4ff';
+    var emo = p ? '💎' : m ? '🌊' : '💧';
+    var sz = map.getZoom() < 9 ? 16 : map.getZoom() < 12 ? 20 : 24;
+    var icon = L.divIcon({
+      html: '<div style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:'+col+';opacity:0.85;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px rgba(0,0,0,0.5);border:1.5px solid rgba(255,255,255,0.6);font-size:'+(sz-6)+'px">'+emo+'</div>',
+      className:'', iconSize:[sz,sz], iconAnchor:[sz/2,sz/2], popupAnchor:[0,-(sz/2+4)]
+    });
+    var note = parseFloat(s.note) || 0;
+    var sid = s.id;
+    var popup = L.popup({closeButton: false}).setContent(
+      '<div class="pnom">' + s.nom + '</div>' +
+      '<div class="psub">' + (s.region || '') + (note > 0 ? ' · ⭐' + note.toFixed(1) : '') + (p ? ' · 💎' : '') + '</div>' +
+      '<button class="pbtn" onclick="openDetail(' + sid + ')">Voir le spot →</button>'
+    );
+    var mk = L.marker([+s.latitude, +s.longitude], {icon: icon}).addTo(map).bindPopup(popup).on('click', function() { mk.openPopup(); });
+    markers.push(mk);
+  });
+  document.getElementById('svis').textContent = vis.length;
+  renderList(vis.slice(0, 40));
+}
+
+// ===== LISTE =====
+function renderList(spots) {
+  var c = document.getElementById('list');
+  if (!spots.length) {
+    c.innerHTML = '<div style="padding:20px;text-align:center;color:#4a6a8a;font-size:13px">Aucun spot visible</div>';
+    return;
+  }
+  c.innerHTML = spots.map(function(s) {
+    var p = s.is_premium, m = s.type_peche === 'Mer', note = parseFloat(s.note) || 0;
+    return '<div class="row" onclick="openDetail(' + s.id + ')">' +
+      '<div class="rico ' + (p ? 'rp' : m ? 'rm' : 're') + '">' + (p ? '💎' : m ? '🌊' : '💧') + '</div>' +
+      '<div class="rinfo"><div class="rnom">' + s.nom + '</div>' +
+      '<div class="rsub">' + (s.region || '') + ' · ' + ((s.especes || '').split(',')[0]) + '</div></div>' +
+      '<div><div class="rnote">' + (note > 0 ? '⭐' + note.toFixed(1) : '—') + '</div>' +
+      (p && !isPremium ? '<div style="font-size:10px;color:#ffd700;text-align:right">🔒</div>' : '') + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+// ===== FICHE SPOT =====
+function openDetail(id) {
+  var s = null;
+  for (var i = 0; i < allSpots.length; i++) {
+    if (allSpots[i].id == id) { s = allSpots[i]; break; }
+  }
+  if (!s) return;
+  map.closePopup();
+
+  document.getElementById('dnom').textContent = s.nom;
+  document.getElementById('dreg').textContent = (s.region || '') + (s.territoire === 'DOM-TOM' ? ' 🏝️' : ' 🇫🇷');
+
+  var p = s.is_premium, m = s.type_peche === 'Mer', note = parseFloat(s.note) || 0;
+  document.getElementById('dbadges').innerHTML =
+    '<span class="badge ' + (m ? 'bm' : 'be') + '">' + (m ? '🌊 Mer' : '💧 Eau douce') + '</span>' +
+    '<span class="badge ' + (p ? 'bp' : 'bf') + '">' + (p ? '💎 Premium' : '🆓 Gratuit') + '</span>' +
+    (s.type_spot ? '<span class="badge bt">' + s.type_spot + '</span>' : '');
+
+  document.getElementById('dnote').textContent = note > 0
+    ? '⭐'.repeat(Math.min(5, Math.round(note))) + ' ' + note.toFixed(1) + '/5 (' + (s.nb_avis || 0) + ' avis)'
+    : 'Non noté';
+  document.getElementById('desp').textContent = s.especes || 'Non renseigné';
+  document.getElementById('ddesc').textContent = s.description || 'Pas de description.';
+
+  var ts = document.getElementById('dtel-s'), hs = document.getElementById('dhor-s');
+  if (s.telephone) { ts.style.display = 'block'; document.getElementById('dtel').textContent = s.telephone; }
+  else ts.style.display = 'none';
+  if (s.horaires) { hs.style.display = 'block'; document.getElementById('dhor').textContent = s.horaires; }
+  else hs.style.display = 'none';
+
+  var lat = s.latitude, lon = s.longitude;
+  var acts = document.getElementById('dacts');
+  var navBtn = '<button class="bnav" onclick="goTo(' + lat + ',' + lon + ')">🗺️ Voir sur la carte</button>';
+  var saveBtn = '<button class="bsave" onclick="saveSpot()">❤️ Sauvegarder</button>';
+  var premBtn = '<button class="bprem" onclick="showPrem()">💎 Débloquer ce spot Premium</button>';
+
+  if (p && !isPremium) {
+    acts.innerHTML = navBtn + saveBtn + premBtn;
+  } else {
+    acts.innerHTML = navBtn + saveBtn;
+  }
+
+  document.getElementById('detail').classList.add('show');
+  document.getElementById('detail').scrollTop = 0;
+  if (s.latitude && s.longitude) {
+    map.setView([+s.latitude, +s.longitude], Math.max(map.getZoom(), 12), {animate: true});
+  }
+}
+
+function closeDetail() { document.getElementById('detail').classList.remove('show'); }
+
+// ===== NAVIGATION INTÉGRÉE =====
+function closeModeModal() { var mo=document.getElementById('mode-modal'); if(mo) mo.style.display='none'; }
+
+function goTo(lat, lon) {
+  closeDetail();
+  window._navLat = lat; window._navLon = lon;
+  var mo = document.getElementById('mode-modal');
+  if (!mo) {
+    mo = document.createElement('div');
+    mo.id = 'mode-modal';
+    mo.style.cssText = 'position:fixed;inset:0;z-index:1600;background:rgba(4,8,18,0.96);display:flex;align-items:flex-end';
+    document.body.appendChild(mo);
+  }
+  mo.innerHTML =
+    '<div style="width:100%;background:#0a1628;border-radius:20px 20px 0 0;padding:24px 18px 44px">' +
+      '<div style="font-size:17px;font-weight:800;color:#e8f4f8;margin-bottom:6px">🧭 Choisir le mode</div>' +
+      '<div style="font-size:13px;color:#4a6a8a;margin-bottom:20px">Comment voulez-vous vous y rendre ?</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px">' +
+        '<div id="btn-car" style="background:#1a2d42;border-radius:16px;padding:20px 12px;text-align:center;cursor:pointer;border:2px solid rgba(0,212,255,0.15);transition:all 0.2s" onclick="closeModeModal();startNav(window._navLat,window._navLon,\'driving\')">' +
+          '<div style="font-size:36px;margin-bottom:10px">🚗</div>' +
+          '<div style="font-size:15px;font-weight:800;color:#e8f4f8">En voiture</div>' +
+          '<div style="font-size:11px;color:#4a6a8a;margin-top:4px">Itinéraire routier</div>' +
+        '</div>' +
+        '<div id="btn-walk" style="background:#1a2d42;border-radius:16px;padding:20px 12px;text-align:center;cursor:pointer;border:2px solid rgba(0,255,136,0.15);transition:all 0.2s" onclick="closeModeModal();startNav(window._navLat,window._navLon,\'walking\')">' +
+          '<div style="font-size:36px;margin-bottom:10px">🚶</div>' +
+          '<div style="font-size:15px;font-weight:800;color:#e8f4f8">À pied</div>' +
+          '<div style="font-size:11px;color:#4a6a8a;margin-top:4px">Chemin piéton</div>' +
+        '</div>' +
+      '</div>' +
+      '<div onclick="closeModeModal()" style="text-align:center;color:#4a6a8a;font-size:14px;cursor:pointer;padding:8px">Annuler</div>' +
+    '</div>';
+  mo.style.display = 'flex';
+}
+
+async function startNav(lat, lon, mode) {
+  var mo = document.getElementById('mode-modal');
+  if (mo) mo.style.display = 'none';
+  navDestLat = +lat; navDestLon = +lon;
+
+  var col = mode === 'driving' ? '#ff6b00' : '#00ff88';
+  var ico = mode === 'driving' ? '🚗' : '🚶';
+
+  // Marqueur destination pulsant
+  if (destMarker) map.removeLayer(destMarker);
+  destMarker = L.marker([+lat, +lon], {
+    icon: L.divIcon({
+      html: '<div style="width:42px;height:42px;border-radius:50%;background:' + col + ';display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 0 8px ' + col + '33;animation:pulse 1.5s infinite">🎣</div>',
+      className: '', iconSize: [42, 42], iconAnchor: [21, 21]
+    })
+  }).addTo(map);
+
+  map.setView([+lat, +lon], 13, {animate: true});
+  showToast(ico + ' Calcul de l\'itinéraire...');
+
+  if (!navigator.geolocation) {
+    showToast('⚠️ GPS non disponible');
+    showNavBar(ico + ' Spot affiché', col);
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    async function(pos) {
+      var uLat = pos.coords.latitude;
+      var uLon = pos.coords.longitude;
+
+      // Marqueur position utilisateur
+      if (userMarker) map.removeLayer(userMarker);
+      userMarker = L.marker([uLat, uLon], {
+        icon: L.divIcon({
+          html: '<div style="width:36px;height:36px;border-radius:50%;background:' + col + ';border:3px solid white;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 12px rgba(0,0,0,0.5)">' + ico + '</div>',
+          className: '', iconSize: [36, 36], iconAnchor: [18, 18]
+        })
+      }).addTo(map).bindPopup('📍 Votre position');
+
+      // Appel OSRM pour itinéraire réel
+      var profile = mode === 'driving' ? 'driving' : 'foot';
+      var osrmUrl = 'https://router.project-osrm.org/route/v1/' + profile + '/' + uLon + ',' + uLat + ';' + lon + ',' + lat + '?overview=full&geometries=geojson';
+
+      try {
+        var resp = await fetch(osrmUrl);
+        var data = await resp.json();
+
+        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+          var route = data.routes[0];
+          var coords = route.geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+
+          if (routeLine) map.removeLayer(routeLine);
+          routeLine = L.polyline(coords, {
+            color: col, weight: 5, opacity: 0.92, lineJoin: 'round'
+          }).addTo(map);
+
+          map.fitBounds(routeLine.getBounds(), {padding: [65, 65]});
+
+          var distKm = (route.distance / 1000).toFixed(1);
+          var durMin = Math.round(route.duration / 60);
+          var durTxt = durMin < 60 ? durMin + ' min' : Math.floor(durMin/60) + 'h' + String(durMin%60).padStart(2,'0');
+          var info = ico + ' ' + distKm + ' km · ' + durTxt;
+          showToast(info);
+          showNavBar(info, col);
+
+          // Extraire les instructions de navigation
+          var steps = [];
+          if (route.legs && route.legs[0] && route.legs[0].steps) {
+            steps = route.legs[0].steps;
+          }
+          showInstructions(steps, distKm, durTxt, col, ico);
+          openNavScreen(col, route.legs[0].steps, route.distance, route.duration, coords);
+
+        } else {
+          throw new Error('No route');
+        }
+      } catch(e) {
+        // Fallback ligne droite si OSRM indispo
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = L.polyline([[uLat, uLon],[+lat, +lon]], {
+          color: col, weight: 4, dashArray: '8,6', opacity: 0.85
+        }).addTo(map);
+        map.fitBounds([[uLat, uLon],[+lat, +lon]], {padding: [70, 70]});
+        var dist = Math.round(map.distance([uLat, uLon],[+lat, +lon]) / 1000);
+        var info2 = ico + ' ~' + dist + ' km (à vol d\'oiseau)';
+        showToast(info2);
+        showNavBar(info2, col);
+      }
+    },
+    function(err) {
+      var msgs = {1:'GPS refusé', 2:'Signal GPS faible', 3:'Délai dépassé'};
+      showToast('⚠️ ' + (msgs[err.code] || 'GPS indisponible'));
+      showNavBar(ico + ' Spot affiché', col);
+    },
+    {enableHighAccuracy: true, timeout: 15000, maximumAge: 0}
+  );
+}
+
+function showNavBar(txt, col) {
+  var nav = document.getElementById('navbar');
+  var c = col || '#00d4ff';
+  document.getElementById('nav-txt').textContent = txt || '🧭 Navigation active';
+  document.getElementById('nav-txt').style.color = c;
+  nav.style.borderColor = c;
+  nav.style.display = 'flex';
+}
+
+// Icônes de direction
+function getDirIcon(type, modifier) {
+  var t = (type || '').toLowerCase();
+  var m = (modifier || '').toLowerCase();
+  if (t === 'arrive') return '🎣';
+  if (t === 'depart') return '🚦';
+  if (t.includes('roundabout') || t.includes('rotary')) return '🔄';
+  if (m.includes('uturn')) return '↩️';
+  if (m.includes('sharp left')) return '↰';
+  if (m.includes('sharp right')) return '↱';
+  if (m.includes('left')) return '⬅️';
+  if (m.includes('right')) return '➡️';
+  if (m.includes('straight') || m.includes('none')) return '⬆️';
+  if (t.includes('merge')) return '🔀';
+  if (t.includes('fork')) return '⑂';
+  return '⬆️';
+}
+
+function getDirText(step) {
+  var t = (step.maneuver && step.maneuver.type || '').toLowerCase();
+  var m = (step.maneuver && step.maneuver.modifier || '').toLowerCase();
+  var name = step.name || step.ref || '';
+  var dist = step.distance > 0 ? ' dans ' + (step.distance >= 1000 ? (step.distance/1000).toFixed(1)+'km' : Math.round(step.distance)+'m') : '';
+
+  if (t === 'depart') return 'Départ' + (name ? ' sur ' + name : '');
+  if (t === 'arrive') return '🎣 Vous êtes arrivé au spot !';
+  if (t.includes('roundabout') || t.includes('rotary')) {
+    var exit = step.maneuver && step.maneuver.exit ? ' (sortie ' + step.maneuver.exit + ')' : '';
+    return 'Rond-point' + exit + (name ? ' sur ' + name : '') + dist;
+  }
+  var dir = '';
+  if (m.includes('sharp left')) dir = 'Tournez fortement à gauche';
+  else if (m.includes('sharp right')) dir = 'Tournez fortement à droite';
+  else if (m.includes('slight left')) dir = 'Gardez la gauche';
+  else if (m.includes('slight right')) dir = 'Gardez la droite';
+  else if (m.includes('left')) dir = 'Tournez à gauche';
+  else if (m.includes('right')) dir = 'Tournez à droite';
+  else if (m.includes('uturn')) dir = 'Faites demi-tour';
+  else if (m.includes('straight') || m.includes('none')) dir = 'Continuez tout droit';
+  else dir = 'Continuez';
+
+  return dir + (name ? ' sur ' + name : '') + dist;
+}
+
+function showInstructions(steps, distKm, durTxt, col, ico) {
+  var panel = document.getElementById('nav-panel');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'nav-panel';
+    panel.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:1200;background:#0a1628;border-radius:20px 20px 0 0;transform:translateY(100%);transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);max-height:65vh;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,0.7)';
+    document.body.appendChild(panel);
+  }
+
+  var stepsHtml = steps.map(function(step, i) {
+    if (step.distance === 0 && i !== steps.length - 1) return '';
+    var icon = getDirIcon(step.maneuver && step.maneuver.type, step.maneuver && step.maneuver.modifier);
+    var text = getDirText(step);
+    var dist = step.distance >= 1000 ? (step.distance/1000).toFixed(1)+' km' : step.distance > 0 ? Math.round(step.distance)+' m' : '';
+    return '<div style="display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.05)">' +
+      '<div style="width:36px;height:36px;border-radius:50%;background:rgba(0,212,255,0.1);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">' + icon + '</div>' +
+      '<div style="flex:1"><div style="font-size:13px;font-weight:600;color:#e8f4f8;line-height:1.3">' + text + '</div>' +
+      (dist ? '<div style="font-size:11px;color:#4a6a8a;margin-top:2px">' + dist + '</div>' : '') +
+      '</div></div>';
+  }).join('');
+
+  panel.innerHTML =
+    '<div style="padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">' +
+      '<div>' +
+        '<div style="font-size:15px;font-weight:800;color:' + col + '">' + ico + ' ' + distKm + ' km · ' + durTxt + '</div>' +
+        '<div style="font-size:11px;color:#4a6a8a;margin-top:2px">Instructions de navigation</div>' +
+      '</div>' +
+      '<button onclick="closeNavPanel()" style="padding:6px 14px;background:#ff4455;color:white;border:none;border-radius:8px;font-family:Outfit,sans-serif;font-size:13px;font-weight:700;cursor:pointer">✕ Stop</button>' +
+    '</div>' +
+    '<div style="overflow-y:auto;flex:1;scrollbar-width:none">' + stepsHtml + '</div>';
+
+  // Petit handle en haut
+  var handle = document.createElement('div');
+  handle.style.cssText = 'width:36px;height:4px;background:rgba(255,255,255,0.1);border-radius:2px;margin:10px auto 0;cursor:pointer;flex-shrink:0';
+  handle.onclick = function() { toggleNavPanel(); };
+  panel.insertBefore(handle, panel.firstChild);
+
+  setTimeout(function() {
+    panel.style.transform = 'translateY(0)';
+  }, 100);
+}
+
+function toggleNavPanel() {
+  var p = document.getElementById('nav-panel');
+  if (!p) return;
+  if (p.style.transform === 'translateY(0px)' || p.style.transform === 'translateY(0)') {
+    p.style.transform = 'translateY(calc(100% - 80px))';
+  } else {
+    p.style.transform = 'translateY(0)';
+  }
+}
+
+function closeNavPanel() {
+  var p = document.getElementById('nav-panel');
+  if (p) p.style.transform = 'translateY(100%)';
+  stopNav();
+}
+
+
+// ===== NAVIGATION PLEIN ÉCRAN =====
+function getDirIcon(type, modifier) {
+  var t=(type||'').toLowerCase(), m=(modifier||'').toLowerCase();
+  if(t==='arrive') return '🎣';
+  if(t==='depart') return '🚦';
+  if(t.includes('roundabout')||t.includes('rotary')) return '🔄';
+  if(m.includes('uturn')) return '↩️';
+  if(m.includes('sharp left')) return '↰';
+  if(m.includes('sharp right')) return '↱';
+  if(m.includes('left')) return '⬅️';
+  if(m.includes('right')) return '➡️';
+  return '⬆️';
+}
+function getDirText(step) {
+  var t=(step.maneuver&&step.maneuver.type||'').toLowerCase();
+  var m=(step.maneuver&&step.maneuver.modifier||'').toLowerCase();
+  var name=step.name||step.ref||'';
+  var dist=step.distance>0?' dans '+(step.distance>=1000?(step.distance/1000).toFixed(1)+'km':Math.round(step.distance)+'m'):'';
+  if(t==='depart') return 'Départ'+(name?' sur '+name:'');
+  if(t==='arrive') return '🎣 Vous êtes arrivé !';
+  if(t.includes('roundabout')) return 'Rond-point'+(name?' sur '+name:'')+dist;
+  var dir='Continuez';
+  if(m.includes('sharp left')) dir='Tournez fortement à gauche';
+  else if(m.includes('sharp right')) dir='Tournez fortement à droite';
+  else if(m.includes('slight left')) dir='Gardez la gauche';
+  else if(m.includes('slight right')) dir='Gardez la droite';
+  else if(m.includes('left')) dir='Tournez à gauche';
+  else if(m.includes('right')) dir='Tournez à droite';
+  else if(m.includes('uturn')) dir='Faites demi-tour';
+  else if(m.includes('straight')||m.includes('none')) dir='Continuez tout droit';
+  return dir+(name?' sur '+name:'')+dist;
+}
+function calcDistNum(lat1,lon1,lat2,lon2){
+  var R=6371,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;
+  var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function openNavScreen(col, steps, totalDist, totalDur, routeCoords) {
+  navActive = true;
+  navSteps = steps.filter(function(s){ return s.distance>0||s.maneuver.type==='arrive'; });
+  navStepIdx = 0;
+
+  var screen = document.getElementById('nav-screen');
+  screen.classList.add('open');
+  document.getElementById('nav-instr-bar').style.background = col;
+
+  // Init carte nav
+  if (navMap) { navMap.remove(); navMap = null; }
+  // Petit délai pour que le DOM soit prêt
+  // Forcer dimensions du conteneur avant init Leaflet
+  var wrap = document.getElementById('nav-map-inner');
+  wrap.style.position = 'absolute';
+  wrap.style.top = '0';
+  wrap.style.left = '0';
+  wrap.style.right = '0';
+  wrap.style.bottom = '0';
+  wrap.style.width = '100%';
+  wrap.style.height = '100%';
+
+  setTimeout(function() {
+    var center = userPos || [46.6, 2.3];
+    navMap = L.map('nav-map-inner', {
+      zoomControl: false,
+      attributionControl: false,
+      center: center,
+      zoom: 15
+    });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      updateWhenIdle: false,
+      updateWhenZooming: false
+    }).addTo(navMap);
+
+    // Tracer route
+    if (routeCoords && routeCoords.length) {
+      navRouteLine = L.polyline(routeCoords, {color:col, weight:7, opacity:0.95, lineJoin:'round', lineCap:'round'}).addTo(navMap);
+    }
+    // Marqueur destination
+    L.marker([navDestLat, navDestLon], {
+      icon: L.divIcon({
+        html: '<div style="width:40px;height:40px;border-radius:50%;background:'+col+';display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 0 8px '+col+'44">🎣</div>',
+        className:'', iconSize:[40,40], iconAnchor:[20,20]
+      })
+    }).addTo(navMap);
+    // Marqueur utilisateur
+    if (userPos) {
+      navUserMarker = L.marker(userPos, {
+        icon: L.divIcon({
+          html: '<div style="width:42px;height:42px;border-radius:50%;background:#00d4ff;border:3px solid white;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 0 8px rgba(0,212,255,0.3)">🧭</div>',
+          className:'', iconSize:[42,42], iconAnchor:[21,21]
+        }),
+        zIndexOffset:1000
+      }).addTo(navMap);
+      navMap.setView(userPos, 15);
+    }
+    // Double invalidateSize pour forcer le rendu
+    navMap.invalidateSize(true);
+    setTimeout(function() { navMap.invalidateSize(true); }, 400);
+    setTimeout(function() { navMap.invalidateSize(true); }, 1000);
+  }, 400);
+
+  // Afficher première instruction
+  updateNavUI(steps[0], totalDist, totalDur);
+
+  // GPS suivi continu
+  if (navWatchId) navigator.geolocation.clearWatch(navWatchId);
+  navWatchId = navigator.geolocation.watchPosition(function(pos) {
+    if (!navActive) return;
+    userPos = [pos.coords.latitude, pos.coords.longitude];
+    if (navUserMarker) navUserMarker.setLatLng(userPos);
+    if (navMap && navAutoCenter) navMap.setView(userPos, navMap.getZoom(), {animate:true, duration:0.8});
+    refreshNavStep(userPos[0], userPos[1], totalDist, totalDur);
+  }, function(){}, {enableHighAccuracy:true, maximumAge:2000, timeout:15000});
+}
+
+var navAutoCenter = true;
+function navCenter() {
+  navAutoCenter = true;
+  if (navMap && userPos) navMap.setView(userPos, 16, {animate:true});
+}
+
+function updateNavUI(step, totalDist, totalDur) {
+  if (!step||!step.maneuver) return;
+  document.getElementById('ni-icon').textContent = getDirIcon(step.maneuver.type, step.maneuver.modifier);
+  document.getElementById('ni-text').textContent = getDirText(step);
+  document.getElementById('ni-road').textContent = step.name||'';
+  document.getElementById('ni-dnext').textContent = step.distance>=1000?(step.distance/1000).toFixed(1)+'km':Math.round(step.distance)+'m';
+  document.getElementById('nb-km').textContent = (totalDist/1000).toFixed(1);
+  document.getElementById('nb-min').textContent = Math.round(totalDur/60);
+  var eta = new Date(); eta.setMinutes(eta.getMinutes()+Math.round(totalDur/60));
+  document.getElementById('nb-eta').textContent = eta.getHours()+':'+String(eta.getMinutes()).padStart(2,'0');
+}
+
+function refreshNavStep(lat, lon, totalDist, totalDur) {
+  if (!navDestLat) return;
+  var distLeft = calcDistNum(lat, lon, navDestLat, navDestLon);
+  var ratio = distLeft/(totalDist/1000);
+  var timeLeft = Math.round(ratio*(totalDur/60));
+  document.getElementById('nb-km').textContent = distLeft.toFixed(1);
+  document.getElementById('nb-min').textContent = timeLeft>0?timeLeft:'< 1';
+  var eta = new Date(); eta.setMinutes(eta.getMinutes()+timeLeft);
+  document.getElementById('nb-eta').textContent = eta.getHours()+':'+String(eta.getMinutes()).padStart(2,'0');
+  if (distLeft < 0.04) {
+    document.getElementById('ni-icon').textContent = '🎣';
+    document.getElementById('ni-text').textContent = 'Vous êtes arrivé au spot !';
+    setTimeout(stopNavScreen, 3000);
+    return;
+  }
+  if (!navSteps.length) return;
+  var step = navSteps[navStepIdx];
+  if (step && step.maneuver) {
+    var sc = step.maneuver.location;
+    var d2next = calcDistNum(lat, lon, sc[1], sc[0])*1000;
+    if (d2next < 25 && navStepIdx < navSteps.length-1) { navStepIdx++; step = navSteps[navStepIdx]; }
+    document.getElementById('ni-icon').textContent = getDirIcon(step.maneuver.type, step.maneuver.modifier);
+    document.getElementById('ni-text').textContent = getDirText(step);
+    document.getElementById('ni-road').textContent = step.name||'';
+    document.getElementById('ni-dnext').textContent = d2next>=1000?(d2next/1000).toFixed(1)+'km':Math.round(d2next)+'m';
+  }
+}
+
+function stopNavScreen() {
+  navActive = false;
+  if (navWatchId) { navigator.geolocation.clearWatch(navWatchId); navWatchId=null; }
+  document.getElementById('nav-screen').classList.remove('open');
+  if (navMap) { navMap.remove(); navMap=null; navUserMarker=null; navRouteLine=null; }
+  stopNav();
+}
+function stopNav() {
+  if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+  if (userMarker) { map.removeLayer(userMarker); userMarker = null; }
+  if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+  document.getElementById('navbar').style.display = 'none';
+  var p = document.getElementById('nav-panel');
+  if (p) p.style.transform = 'translateY(100%)';
+  showToast('Navigation arrêtée');
+}
+
+function saveSpot() {
+  if (!loggedIn) { showAuth(); return; }
+  showToast('❤️ Spot sauvegardé !');
+}
+
+// ===== FILTRES =====
+function setF(f, el) {
+  activeFilter = f;
+  document.querySelectorAll('.pill').forEach(function(p) { p.classList.remove('active'); });
+  el.classList.add('active');
+  applyFilters();
+}
+
+function applyFilters() {
+  var r = allSpots.slice();
+  if (activeFilter === 'douce') r = r.filter(function(s) { return s.type_peche === 'Eau douce'; });
+  else if (activeFilter === 'mer') r = r.filter(function(s) { return s.type_peche === 'Mer'; });
+  else if (activeFilter === 'prem') r = r.filter(function(s) { return s.is_premium; });
+  else if (activeFilter === 'free') r = r.filter(function(s) { return !s.is_premium; });
+  if (activeRegion) r = r.filter(function(s) { return s.region === activeRegion; });
+  filtered = r;
+  renderMarkers();
+}
+
+// ===== RECHERCHE =====
+function doSearch(q) {
+  if (!q) { filtered = allSpots.slice(); renderMarkers(); return; }
+  var lq = q.toLowerCase();
+  filtered = allSpots.filter(function(s) {
+    return (s.nom || '').toLowerCase().indexOf(lq) >= 0 ||
+           (s.region || '').toLowerCase().indexOf(lq) >= 0 ||
+           (s.especes || '').toLowerCase().indexOf(lq) >= 0;
+  });
+  renderMarkers();
+  if (filtered.length && filtered[0].latitude) {
+    map.setView([+filtered[0].latitude, +filtered[0].longitude], 10, {animate: true});
+  }
+}
+
+// ===== RÉGIONS =====
+function showRegions() {
+  var regs = {};
+  allSpots.forEach(function(s) { if (s.region) regs[s.region] = (regs[s.region] || 0) + 1; });
+  var sorted = Object.entries(regs).sort(function(a, b) { return b[1] - a[1]; });
+  var mo = document.getElementById('rmo');
+  if (!mo) {
+    mo = document.createElement('div');
+    mo.id = 'rmo';
+    mo.style.cssText = 'position:fixed;inset:0;z-index:1500;background:rgba(4,8,18,0.97);display:flex;align-items:flex-end';
+    document.body.appendChild(mo);
+  }
+  var html = sorted.map(function(e) {
+    return '<div onclick="filterReg(\'' + e[0].replace(/'/g, "\\'") + '\')" style="padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;justify-content:space-between;cursor:pointer;font-size:13px;color:#e8f4f8"><span>' + e[0] + '</span><span style="color:#4a6a8a;font-size:11px">' + e[1] + '</span></div>';
+  }).join('');
+  mo.innerHTML = '<div style="width:100%;background:#0a1628;border-radius:20px 20px 0 0;max-height:65vh;overflow-y:auto;padding-bottom:30px">' +
+    '<div style="padding:12px 16px;font-size:15px;font-weight:800;color:#00d4ff;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#0a1628">' +
+    '<span>📍 Choisir une région</span><span onclick="document.getElementById(\'rmo\').style.display=\'none\'" style="cursor:pointer;color:#4a6a8a;font-size:18px">✕</span></div>' +
+    '<div onclick="filterReg(null)" style="padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;font-size:13px;color:#00ff88">🗺️ Toutes les régions</div>' +
+    html + '</div>';
+  mo.style.display = 'flex';
+}
+
+function filterReg(r) {
+  activeRegion = r;
+  var mo = document.getElementById('rmo');
+  if (mo) mo.style.display = 'none';
+  applyFilters();
+  if (r) {
+    var sp = allSpots.filter(function(s) { return s.region === r; });
+    if (sp.length) {
+      var lats = sp.map(function(s) { return +s.latitude; }).filter(Boolean);
+      var lons = sp.map(function(s) { return +s.longitude; }).filter(Boolean);
+      if (lats.length) {
+        var clat = lats.reduce(function(a,b){return a+b;}) / lats.length;
+        var clon = lons.reduce(function(a,b){return a+b;}) / lons.length;
+        map.setView([clat, clon], 8, {animate: true});
+      }
+    }
+    showToast('📍 ' + r + ' — ' + sp.length + ' spots');
+  }
+}
+
+// ===== GPS =====
+function locateMe() {
+  if (!navigator.geolocation) { showToast('❌ GPS non disponible'); return; }
+  showToast('📍 Localisation en cours...');
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      map.setView([lat, lon], 12, {animate: true});
+      L.circleMarker([lat, lon], {radius:10,fillColor:'#00d4ff',color:'white',weight:3,fillOpacity:0.95}).addTo(map).bindPopup('📍 Vous êtes ici').openPopup();
+      showToast('✅ Position trouvée !');
+    },
+    function() { showToast('❌ GPS refusé ou indisponible'); },
+    {enableHighAccuracy: true, timeout: 12000}
+  );
+}
+
+// ===== SIGNALEMENT =====
+function openSignal() {
+  var types = [{e:'🐟',t:'Belle prise'},{e:'🌊',t:'Conditions'},{e:'👥',t:'Affluence'},{e:'💡',t:'Conseil'},{e:'🚫',t:'Fermeture'},{e:'✨',t:'Nouveau'}];
+  var mo = document.getElementById('sigmo');
+  if (!mo) {
+    mo = document.createElement('div');
+    mo.id = 'sigmo';
+    mo.style.cssText = 'position:fixed;inset:0;z-index:1500;background:rgba(4,8,18,0.95);display:flex;align-items:flex-end';
+    document.body.appendChild(mo);
+  }
+  var btns = types.map(function(t) {
+    return '<div onclick="sendSig(\'' + t.e + ' ' + t.t + '\')" style="background:#1a2d42;border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer"><div style="font-size:22px">' + t.e + '</div><div style="font-size:11px;color:#6b8fa8;margin-top:3px">' + t.t + '</div></div>';
+  }).join('');
+  mo.innerHTML = '<div style="width:100%;background:#0a1628;border-radius:20px 20px 0 0;padding:20px 16px 40px">' +
+    '<div style="font-size:16px;font-weight:800;color:#e8f4f8;margin-bottom:14px">⚡ Signaler</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">' + btns + '</div>' +
+    '<div onclick="document.getElementById(\'sigmo\').style.display=\'none\'" style="text-align:center;color:#4a6a8a;font-size:13px;cursor:pointer">Annuler</div></div>';
+  mo.style.display = 'flex';
+}
+
+function sendSig(msg) {
+  var mo = document.getElementById('sigmo');
+  if (mo) mo.style.display = 'none';
+  showToast('⚡ Alerte envoyée à la communauté !');
+  addBubble(msg);
+}
+
+// ===== ALERTES =====
+function demoAlerts() {
+  addBubble('🐟 Bar 3kg pris à Marseille !');
+  setTimeout(function() { addBubble('🌊 Top conditions Var aujourd\'hui'); }, 3500);
+  setTimeout(function() { addBubble('💡 Thon côte d\'Azur 🔥'); }, 7500);
+}
+
+function addBubble(txt) {
+  var b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = txt;
+  b.style.left = (12 + Math.random() * 45) + '%';
+  b.style.top = (30 + Math.random() * 28) + '%';
+  document.body.appendChild(b);
+  setTimeout(function() { b.remove(); }, 6000);
+}
+
+// ===== SHEET =====
+function toggleSheet() { document.getElementById('sheet').classList.toggle('open'); }
+var ty0 = 0;
+document.addEventListener('DOMContentLoaded', function() {
+  var sh = document.getElementById('sheet');
+  sh.addEventListener('touchstart', function(e) { ty0 = e.touches[0].clientY; }, {passive: true});
+  sh.addEventListener('touchend', function(e) {
+    var dy = e.changedTouches[0].clientY - ty0;
+    if (dy < -40) sh.classList.add('open');
+    else if (dy > 40) sh.classList.remove('open');
+  }, {passive: true});
+});
+
+// ===== AUTH =====
+function showAuth() { document.getElementById('auth').classList.add('show'); }
+function closeAuth() { document.getElementById('auth').classList.remove('show'); }
+function toggleAuth() {
+  authMode = authMode === 'login' ? 'signup' : 'login';
+  var isLogin = authMode === 'login';
+  document.getElementById('asub').textContent = isLogin ? 'Connectez-vous à votre compte' : 'Créez votre compte gratuit';
+  document.getElementById('auth-btn').textContent = isLogin ? 'Se connecter' : 'Inscription';
+  document.getElementById('auth-switch').innerHTML = isLogin
+    ? "Pas de compte ? <a onclick='toggleAuth()'>Inscription gratuite</a>"
+    : "Déjà un compte ? <a onclick='toggleAuth()'>Se connecter</a>";
+}
+async function doAuth() {
+  var email = document.getElementById('aemail').value.trim();
+  var pwd = document.getElementById('apwd').value;
+  var btn = document.querySelector('.bauth');
+
+  if (!email || !pwd) { showToast('⚠️ Remplissez tous les champs'); return; }
+  if (pwd.length < 6) { showToast('⚠️ Mot de passe minimum 6 caractères'); return; }
+  if (email.indexOf('@') < 0) { showToast('⚠️ Email invalide'); return; }
+
+  btn.textContent = '⏳ Connexion...';
+  btn.disabled = true;
+
+  var url = authMode === 'login'
+    ? SB + '/auth/v1/token?grant_type=password'
+    : SB + '/auth/v1/signup';
+
+  try {
+    var r = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'apikey': KEY,
+        'Authorization': 'Bearer ' + KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({email: email, password: pwd})
+    });
+
+    var d = await r.json();
+
+    if (d.access_token || (d.user && d.user.id)) {
+      loggedIn = true;
+      userEmail = email;
+      closeAuth();
+      showToast('✅ Bienvenue ' + email.split('@')[0] + ' !');
+      // Mettre à jour l'avatar
+      document.querySelector('.avatar').textContent = email[0].toUpperCase();
+      document.querySelector('.avatar').style.background = 'rgba(0,255,136,0.2)';
+      document.querySelector('.avatar').style.borderColor = '#00ff88';
+    } else if (d.error === 'invalid_grant') {
+      showToast('❌ Email ou mot de passe incorrect');
+    } else if (d.error_description && d.error_description.indexOf('already registered') >= 0) {
+      showToast('⚠️ Email déjà utilisé — connectez-vous');
+      authMode = 'login';
+      document.getElementById('asub').textContent = 'Connectez-vous à votre compte';
+      btn.textContent = 'Se connecter';
+    } else if (d.error_description && d.error_description.indexOf('confirmation') >= 0) {
+      closeAuth();
+      showToast('📧 Vérifiez votre email pour confirmer !');
+    } else {
+      var errMsg = d.error_description || d.msg || d.error || 'Erreur inconnue';
+      showToast('❌ ' + errMsg);
+    }
+  } catch(e) {
+    showToast('❌ Erreur réseau — vérifiez votre connexion');
+  }
+
+  btn.textContent = authMode === 'login' ? 'Se connecter' : "S'inscrire";
+  btn.disabled = false;
+}
+
+// ===== PREMIUM =====
+function showPrem() { document.getElementById('premium').classList.add('show'); }
+function closePrem() { document.getElementById('premium').classList.remove('show'); }
+function selPlan(p) {
+  plan = p;
+  document.getElementById('pm').classList.toggle('sel', p === 'm');
+  document.getElementById('pa').classList.toggle('sel', p === 'a');
+}
+function doPay() {
+  if (!loggedIn) { closePrem(); showAuth(); return; }
+  window.open(plan === 'm' ? STRIPE_M : STRIPE_A, '_blank');
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(function() { t.classList.remove('show'); }, 2800);
+}
+
+// ===== DEMO =====
+function loadDemo() {
+  allSpots = [
+    {id:1,nom:"Lac d'Annecy",region:"Auvergne-Rhône-Alpes",territoire:"Métropole",latitude:45.87,longitude:6.17,type_peche:"Eau douce",type_spot:"Lac naturel alpin",note:4.7,nb_avis:2400,especes:"Omble chevalier, Truite, Perche",description:"Le lac le plus pur d'Europe. Pêche en barque conseillée.",telephone:"",horaires:"Ouvert 24h/24",is_premium:false},
+    {id:2,nom:"Rêve de Pêche – Le Lavandou",region:"PACA",territoire:"Métropole",latitude:43.14,longitude:6.37,type_peche:"Mer",type_spot:"Guide pêche mer",note:5.0,nb_avis:196,especes:"Bar, Daurade, Thon",description:"Titouan guide. Note parfaite.",telephone:"+33 6 74 96 91 07",horaires:"Lun-Dim 9h-20h",is_premium:false},
+    {id:3,nom:"Étang Entrecasteaux",region:"PACA",territoire:"Métropole",latitude:43.49,longitude:6.23,type_peche:"Eau douce",type_spot:"Étang truite",note:4.5,nb_avis:48,especes:"Truite arc-en-ciel",description:"29 truites en une journée !",telephone:"+33 6 32 90 06 92",horaires:"6h-19h",is_premium:false},
+    {id:4,nom:"Carp & Wild Atypique",region:"Bourgogne-Franche-Comté",territoire:"Métropole",latitude:47.28,longitude:5.18,type_peche:"Eau douce",type_spot:"Étang privé carpe",note:4.9,nb_avis:46,especes:"Carpe",description:"Poissons rarissimes.",telephone:"+33 6 78 22 19 54",horaires:"24h/24",is_premium:true},
+    {id:5,nom:"Lac de Sainte-Croix",region:"PACA",territoire:"Métropole",latitude:43.77,longitude:6.27,type_peche:"Eau douce",type_spot:"Lac naturel Verdon",note:4.7,nb_avis:520,especes:"Brochet, Perche, Sandre",description:"Lac turquoise Gorges du Verdon.",telephone:"",horaires:"24h/24",is_premium:false},
+    {id:6,nom:"Madinina Xtrem Fishing",region:"Martinique",territoire:"DOM-TOM",latitude:14.55,longitude:-61.05,type_peche:"Mer",type_spot:"Sortie pêche au gros",note:5.0,nb_avis:123,especes:"Barracuda, Thon, Vivanneau",description:"Note parfaite. Guide Mika.",telephone:"+596 696 79 10 26",horaires:"6h-18h",is_premium:false}
+  ];
+  filtered = allSpots.slice();
+  document.getElementById('stot').textContent = '1868 (démo)';
+  renderMarkers();
+  renderList(allSpots);
+}
+
+// ===== START =====
+initMap();
+loadSpots();
+</script>
+</body>
+</html>
